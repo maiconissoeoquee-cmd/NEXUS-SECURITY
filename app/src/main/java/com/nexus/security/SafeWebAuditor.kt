@@ -55,9 +55,6 @@ object SafeWebAuditor {
         headers.forEach { (header, title) ->
             if (root.second[header].isNullOrBlank()) findings += Finding(title, "MÉDIO", "/", "O cabeçalho $header não foi observado na resposta HTTPS.", "Configure o cabeçalho conforme as necessidades da aplicação.")
         }
-        if (root.first in 200..299 && root.second["Strict-Transport-Security"].isNullOrBlank()) {
-            findings += Finding("Política HSTS ausente", "MÉDIO", "/", "A resposta HTTPS não apresentou HSTS.", "Configure Strict-Transport-Security após validar todos os subdomínios.")
-        }
         paths.forEach { path ->
             try {
                 val result = request(URL("https://$host$path"))
@@ -69,7 +66,13 @@ object SafeWebAuditor {
                 )
             } catch (_: Exception) { checked++ }
         }
-        val penalty = findings.sumOf { when (it.severity) { "ALTO" -> 20; "MÉDIO" -> 8; else -> 3 } }
+        val penalty: Int = findings.fold(0) { total, finding ->
+            total + when (finding.severity) {
+                "ALTO" -> 20
+                "MÉDIO" -> 8
+                else -> 3
+            }
+        }
         return AuditReport(host, checked, (100 - penalty).coerceAtLeast(0), findings, java.time.Instant.now().toString())
     }
 
